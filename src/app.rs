@@ -352,6 +352,8 @@ pub struct AppState {
     pub frame_ms: f32,
     /// Result of Settings → "Check replay files" (`None` while running).
     pub replay_file_report: Option<String>,
+    /// Kept replays (Settings); `None` until first listed.
+    pub saved_replays: Option<Vec<crate::replay::saved::SavedReplay>>,
     pub live: Option<LiveMatch>,
     pub names: HashMap<Puuid, RiotId>,
     pub probes: HashMap<Puuid, Result<PlayerProbe, String>>,
@@ -411,6 +413,7 @@ impl AppState {
             replay: ReplayView::default(),
             frame_ms: 0.0,
             replay_file_report: None,
+            saved_replays: None,
             live: None,
             names: HashMap::new(),
             probes: HashMap::new(),
@@ -478,7 +481,10 @@ impl AppState {
                 self.matches.insert(id, m);
             }
             Update::ReplayFileReport(r) => self.replay_file_report = Some(r),
+            Update::SavedReplays(list) => self.saved_replays = Some(list),
             Update::Replay { match_id, result } => {
+                // Opening a replay may have kept a new copy: list them again.
+                self.saved_replays = None;
                 if self.replay.match_id.as_deref() == Some(match_id.as_str()) {
                     self.replay.data = Some(result.map_err(|e| e.0));
                 }

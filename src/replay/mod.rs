@@ -5,12 +5,15 @@
 //! a sequence of freeze-frame snapshots per round, not continuous movement.
 //! When VALORANT's own replay file for the match is on disk, the ability
 //! objects and dropped weapons it records are added on top (see
-//! [`vrf_spawns`]); its player movement is encrypted and isn't used.
+//! [`vrf_spawns`]), and its decoded player movement replaces the estimate
+//! between those snapshots (see [`vrf_movement`]).
 
 pub mod calibrate;
 pub mod fetch;
+pub mod saved;
 pub mod timeline;
 pub mod vrf;
+pub mod vrf_movement;
 pub mod vrf_spawns;
 
 use std::collections::{HashMap, HashSet};
@@ -162,6 +165,9 @@ pub struct MatchReplay {
     /// File name of VALORANT's downloaded replay (`.vrf`) for this match, if
     /// one is on disk. Its abilities and drops fill `RoundReplay::items`.
     pub replay_file: Option<String>,
+    /// Player movement comes from the replay file (decoded), not estimated
+    /// between recorded moments.
+    pub tracked_movement: bool,
 }
 
 impl MatchReplay {
@@ -238,6 +244,7 @@ pub fn from_raw(raw: &MatchDetailsRaw) -> MatchReplay {
         rounds,
         availability,
         replay_file: None,
+        tracked_movement: false,
     }
 }
 

@@ -1,9 +1,10 @@
 //! 2D replay screen: the match drawn top-down on the map's minimap and
 //! played like a video, with round chips, a scrubbable timeline and a kill
 //! feed. Positions are exact at each kill / plant / defuse and smoothed in
-//! between (see `replay::timeline`). Ability objects and dropped weapons
-//! from VALORANT's replay file, when there is one, are drawn exactly where
-//! and while they existed. Everything is painted with `Painter`.
+//! between (see `replay::timeline`). When VALORANT's replay file is on disk,
+//! its decoded player movement replaces that estimate, and its ability
+//! objects and dropped weapons are drawn exactly where and while they
+//! existed. Everything is painted with `Painter`.
 
 use std::sync::Arc;
 
@@ -148,10 +149,17 @@ fn header(ui: &mut Ui, state: &mut AppState, p: &Palette) {
         }
     });
     // Which movement source this replay uses.
-    let note = match data.as_ref().and_then(|m| m.replay_file.as_deref()) {
-        Some(file) => format!(
+    let note = match data
+        .as_ref()
+        .and_then(|m| m.replay_file.as_deref().map(|f| (f, m.tracked_movement)))
+    {
+        Some((file, true)) => format!(
+            "Player movement, abilities and dropped weapons: from your downloaded replay ({file}), \
+             decoded with the open-source vrfkit."
+        ),
+        Some((file, false)) => format!(
             "Abilities and dropped weapons: exact, from your downloaded replay ({file}). \
-             Player movement: smoothed between recorded moments (the replay file's movement is encrypted)."
+             Player movement: smoothed between recorded moments (this replay file's movement couldn't be decoded)."
         ),
         None => "Movement: smoothed between recorded moments (Riot's match data only has positions at each kill, \
                  plant and defuse). Not tracked."

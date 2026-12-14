@@ -508,10 +508,11 @@ fn median(mut v: Vec<f32>) -> Option<f32> {
 /// measured from its deaths: the file's death events against the API's kill
 /// times, in order (median of the differences). Rounds without kills use the
 /// match's typical offset.
-pub fn attach(m: &mut super::MatchReplay, s: &Stream) {
+/// Returns each round's clock, for [`super::vrf_movement::attach`].
+pub fn attach(m: &mut super::MatchReplay, s: &Stream) -> Vec<super::vrf_movement::RoundClock> {
     let starts = &s.round_starts;
     if starts.is_empty() {
-        return;
+        return Vec::new();
     }
     let bounds = |i: usize| (starts[i], starts.get(i + 1).copied().unwrap_or(u32::MAX));
     let mut offsets: Vec<Option<f32>> = Vec::new();
@@ -528,9 +529,15 @@ pub fn attach(m: &mut super::MatchReplay, s: &Stream) {
         offsets.push(median(deaths.iter().zip(&kills).map(|(d, k)| d - k).collect()));
     }
     let typical = median(offsets.iter().flatten().copied().collect()).unwrap_or(0.0);
+    let mut clocks = Vec::new();
     for (i, round) in m.rounds.iter_mut().enumerate().take(starts.len()) {
         let (a, b) = bounds(i);
         let off = offsets[i].unwrap_or(typical);
+        clocks.push(super::vrf_movement::RoundClock {
+            start: a,
+            end: b,
+            zero: a as f32 + off,
+        });
         let at = |t: u32| (t - a) as f32 - off;
         round.items = s
             .spawns
@@ -558,6 +565,7 @@ pub fn attach(m: &mut super::MatchReplay, s: &Stream) {
             }
         }
     }
+    clocks
 }
 
 #[cfg(test)]
