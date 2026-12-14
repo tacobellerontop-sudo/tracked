@@ -124,6 +124,15 @@ pub fn cache_dir() -> Option<PathBuf> {
     project_dirs().map(|d| d.cache_dir().to_path_buf())
 }
 
+/// Files the app keeps until the user removes them (saved replays). Unlike
+/// [`cache_dir`], nothing here is rebuilt from Riot's servers.
+pub fn data_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("TRACKED_DATA_DIR") {
+        return Some(PathBuf::from(dir));
+    }
+    project_dirs().map(|d| d.data_local_dir().to_path_buf())
+}
+
 /// Load settings, falling back to defaults on any error. Settings saved
 /// under the app's old name (Ascend-Lite) are picked up once and then
 /// saved under the new one.

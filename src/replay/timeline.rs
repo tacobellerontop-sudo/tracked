@@ -25,6 +25,9 @@ pub struct Track {
     pub samples: Vec<Sample>,
     /// When and where they died, if they did.
     pub death: Option<(f32, Loc)>,
+    /// `samples` is the player's decoded path from the replay file (dense,
+    /// drawn as-is) rather than a few recorded moments to curve between.
+    pub tracked: bool,
 }
 
 /// A player's state at some instant of the round.
@@ -71,6 +74,7 @@ impl RoundTimeline {
                             agent: p.agent.clone(),
                             samples: Vec::new(),
                             death: None,
+                            tracked: false,
                         });
                         tracks.len() - 1
                     }
@@ -141,6 +145,9 @@ fn pose(tr: &Track, t: f32) -> Option<Pose<'_>> {
             return Some(base(at, None, false, (t - dt).abs() < 5.0));
         }
     }
+    if tr.tracked {
+        return tracked_pose(tr, t).map(|(pos, facing)| base(pos, facing, true, true));
+    }
     // Recorded points, ending at the death spot (they walked there).
     let mut pts: Vec<Sample> = tr.samples.clone();
     if let Some((dt, at)) = tr.death {
@@ -190,6 +197,28 @@ fn pose(tr: &Track, t: f32) -> Option<Pose<'_>> {
     };
     let exact = (t - a.t).abs() < 5.0 || (b.t - t).abs() < 5.0;
     Some(base(pos, facing, true, exact))
+}
+
+/// Position and facing on a decoded path: straight lines between samples
+/// that are only ~50 ms apart.
+fn tracked_pose(tr: &Track, t: f32) -> Option<(Loc, Option<f32>)> {
+    let s = &tr.samples;
+    let i = s.partition_point(|x| x.t <= t);
+    let (a, b) = match (i.checked_sub(1).and_then(|k| s.get(k)), s.get(i)) {
+        (Some(a), Some(b)) => (a, b),
+        (Some(only), None) | (None, Some(only)) => return Some((only.pos, only.facing)),
+        (None, None) => return None,
+    };
+    let u = ((t - a.t) / (b.t - a.t).max(1.0)).clamp(0.0, 1.0);
+    let pos = Loc {
+        x: a.pos.x + (b.pos.x - a.pos.x) * u,
+        y: a.pos.y + (b.pos.y - a.pos.y) * u,
+    };
+    let facing = match (a.facing, b.facing) {
+        (Some(fa), Some(fb)) => Some(lerp_angle(fa, fb, u)),
+        (f, None) | (None, f) => f,
+    };
+    Some((pos, facing))
 }
 
 /// Interpolate angles the short way round.

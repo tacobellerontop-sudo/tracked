@@ -355,20 +355,31 @@ pub async fn load_replay(ctx: &Arc<Ctx>, id: &str) -> Result<Arc<crate::replay::
     };
     let raw: crate::replay::fetch::MatchDetailsRaw = serde_json::from_value(json)?;
     let mut replay = crate::replay::from_raw(&raw);
-    // Looking for VALORANT's downloaded replay reads the local Demos folder.
-    let match_id = id.to_string();
-    // Its abilities and dropped weapons are read in the background too.
+    // The match's replay file: the copy Tracked kept, else VALORANT's own
+    // in the local Demos folder (which is then kept, since VALORANT deletes
+    // old replays). Its abilities, dropped weapons and movement are read in
+    // the background too.
+    let meta = crate::replay::saved::SavedReplay {
+        match_id: id.to_string(),
+        map_id: replay.map_id.clone(),
+        queue_id: replay.queue_id.clone(),
+        started_at_ms: replay.started_at_ms,
+        bytes: 0,
+    };
     let file = tokio::task::spawn_blocking(move || {
-        let path = crate::replay::vrf::find_for_match(&match_id)?;
+        let path = find_replay_file(&meta)?;
         let stream = crate::replay::vrf_spawns::read(&path)
             .map_err(|e| tracing::warn!(error = %e, "couldn't read the replay file"))
             .ok();
-        Some((path, stream))
+        let movement = crate::replay::vrf_movement::read(&path)
+            .map_err(|e| tracing::warn!(error = %e, "couldn't decode the replay file's movement"))
+            .ok();
+        Some((path, stream, movement))
     })
     .await
     .ok()
     .flatten();
-    if let Some((path, stream)) = file {
+    if let Some((path, stream, movement)) = file {
         replay.replay_file = path.file_name().map(|n| n.to_string_lossy().into_owned());
         if let Some(s) = stream {
             tracing::debug!(
@@ -376,7 +387,11 @@ pub async fn load_replay(ctx: &Arc<Ctx>, id: &str) -> Result<Arc<crate::replay::
                 rounds = s.round_starts.len(),
                 "replay file read"
             );
-            crate::replay::vrf_spawns::attach(&mut replay, &s);
+            let clocks = crate::replay::vrf_spawns::attach(&mut replay, &s);
+            if let Some(mv) = movement {
+                let players = crate::replay::vrf_movement::attach(&mut replay, &clocks, &mv);
+                tracing::debug!(characters = mv.paths.len(), players, "replay movement attached");
+            }
         }
     }
     if let Some(r) = replay.rounds.first() {
@@ -388,6 +403,35 @@ pub async fn load_replay(ctx: &Arc<Ctx>, id: &str) -> Result<Arc<crate::replay::
         );
     }
     Ok(Arc::new(replay))
+}
+
+/// The replay file for `meta.match_id`: Tracked's kept copy, else
+/// VALORANT's, which is copied into the kept replays on the way.
+fn find_replay_file(meta: &crate::replay::saved::SavedReplay) -> Option<std::path::PathBuf> {
+    use crate::replay::saved;
+    let dir = saved::dir();
+    if let Some(p) = dir.as_deref().and_then(|d| saved::find(d, &meta.match_id)) {
+        if let Some(d) = &dir {
+            saved::write_meta(d, meta);
+        }
+        return Some(p);
+    }
+    let found = crate::replay::vrf::find_for_match(&meta.match_id)?;
+    match dir.as_deref().map(|d| saved::keep(d, &found, meta)) {
+        Some(Ok(kept)) => Some(kept),
+        Some(Err(e)) => {
+            tracing::warn!(error = %e, "couldn't keep a copy of the replay file");
+            Some(found)
+        }
+        None => Some(found),
+    }
+}
+
+/// Every replay Tracked has kept (Settings).
+pub fn saved_replays() -> Vec<crate::replay::saved::SavedReplay> {
+    crate::replay::saved::dir()
+        .map(|d| crate::replay::saved::list(&d))
+        .unwrap_or_default()
 }
 
 pub async fn load_match(ctx: &Arc<Ctx>, id: &str) -> Result<Arc<MatchDetail>, ApiError> {

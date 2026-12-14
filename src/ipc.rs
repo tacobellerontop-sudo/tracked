@@ -35,6 +35,10 @@ pub enum Intent {
     OpenReplay(MatchId),
     /// Inspect VALORANT's downloaded replay files (Settings).
     CheckReplayFiles,
+    /// List the replays Tracked has kept (Settings).
+    ListSavedReplays,
+    /// Delete one kept replay by match id; answers with the new list.
+    DeleteSavedReplay(MatchId),
     LookupPlayer {
         name: String,
         tag: String,
@@ -252,6 +256,8 @@ pub enum Update {
     MatchDetails(MatchId, Arc<MatchDetail>),
     /// Text report from [`Intent::CheckReplayFiles`].
     ReplayFileReport(String),
+    /// Replays Tracked has kept, newest match first.
+    SavedReplays(Vec<crate::replay::saved::SavedReplay>),
     Replay {
         match_id: MatchId,
         result: Result<Arc<crate::replay::MatchReplay>, UserFacingError>,

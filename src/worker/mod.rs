@@ -180,6 +180,29 @@ impl Supervisor {
                     ctx.sink.send(Update::ReplayFileReport(report));
                 });
             }
+            Intent::ListSavedReplays => {
+                tokio::spawn(async move {
+                    let list = tokio::task::spawn_blocking(tasks::saved_replays)
+                        .await
+                        .unwrap_or_default();
+                    ctx.sink.send(Update::SavedReplays(list));
+                });
+            }
+            Intent::DeleteSavedReplay(id) => {
+                tokio::spawn(async move {
+                    let list = tokio::task::spawn_blocking(move || {
+                        if let Some(dir) = crate::replay::saved::dir() {
+                            if let Err(e) = crate::replay::saved::delete(&dir, &id) {
+                                tracing::warn!(error = %e, "couldn't delete a saved replay");
+                            }
+                        }
+                        tasks::saved_replays()
+                    })
+                    .await
+                    .unwrap_or_default();
+                    ctx.sink.send(Update::SavedReplays(list));
+                });
+            }
             Intent::OpenReplay(id) => {
                 tokio::spawn(async move {
                     let result = tasks::load_replay(&ctx, &id)

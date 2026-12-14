@@ -84,6 +84,10 @@ pub fn ui(ui: &mut egui::Ui, state: &mut AppState, intents: &IntentTx) {
 
     ui.add_space(16.0);
     ui.separator();
+    saved_replays(ui, state, intents);
+
+    ui.add_space(16.0);
+    ui.separator();
     replay_files(ui, state, intents);
 
     ui.add_space(16.0);
@@ -269,5 +273,72 @@ fn replay_files(ui: &mut egui::Ui, state: &mut AppState, intents: &IntentTx) {
                 });
         }
         None => {}
+    }
+}
+
+/// Replays Tracked kept when they were opened, with a Delete for each.
+fn saved_replays(ui: &mut egui::Ui, state: &mut AppState, intents: &IntentTx) {
+    ui.label(egui::RichText::new("Saved replays").strong());
+    ui.weak(
+        "When you open a match's 2D replay, Tracked keeps a copy of VALORANT's replay file so it still works \
+         after VALORANT deletes its own. They stay until you delete them here.",
+    );
+    let Some(list) = state.saved_replays.clone() else {
+        intents.send(Intent::ListSavedReplays);
+        state.saved_replays = Some(Vec::new());
+        return;
+    };
+    if list.is_empty() {
+        ui.weak("No saved replays yet.");
+        return;
+    }
+    let total: u64 = list.iter().map(|r| r.bytes).sum();
+    ui.weak(format!("{} saved · {}", list.len(), size(total)));
+    let cat = state.catalog.clone();
+    egui::Grid::new("saved-replays")
+        .num_columns(4)
+        .spacing([16.0, 6.0])
+        .striped(true)
+        .show(ui, |ui| {
+            for r in &list {
+                let map = if r.map_id.is_empty() {
+                    "Unknown map".to_string()
+                } else {
+                    cat.map_name(&r.map_id)
+                };
+                let queue = crate::content::valorant_api::queue_name(&r.queue_id);
+                ui.label(if queue.is_empty() {
+                    map
+                } else {
+                    format!("{map} · {queue}")
+                });
+                ui.weak(date(r.started_at_ms));
+                ui.weak(size(r.bytes));
+                if ui
+                    .small_button("Delete")
+                    .on_hover_text("Delete Tracked's copy of this replay. VALORANT's own copy isn't touched.")
+                    .clicked()
+                {
+                    intents.send(Intent::DeleteSavedReplay(r.match_id.clone()));
+                }
+                ui.end_row();
+            }
+        });
+}
+
+fn size(bytes: u64) -> String {
+    let mb = bytes as f64 / 1_000_000.0;
+    if mb >= 1000.0 {
+        format!("{:.1} GB", mb / 1000.0)
+    } else {
+        format!("{mb:.0} MB")
+    }
+}
+
+fn date(ms: i64) -> String {
+    use chrono::TimeZone;
+    match chrono::Local.timestamp_millis_opt(ms) {
+        chrono::LocalResult::Single(t) if ms > 0 => t.format("%b %-d, %Y").to_string(),
+        _ => "Unknown date".into(),
     }
 }

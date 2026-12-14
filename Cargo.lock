@@ -4481,6 +4481,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "vrfkit",
  "webpki-roots 0.26.11",
  "windows-sys 0.59.0",
  "winresource",
@@ -4644,6 +4645,103 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vrf-bitio"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+
+[[package]]
+name = "vrf-container"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "oozextract",
+ "thiserror 2.0.21",
+ "vrf-bitio",
+]
+
+[[package]]
+name = "vrf-decode"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "thiserror 2.0.21",
+ "vrf-bitio",
+]
+
+[[package]]
+name = "vrf-export"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "smallvec",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "vrf-frame"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "thiserror 2.0.21",
+ "vrf-bitio",
+ "vrf-schema",
+]
+
+[[package]]
+name = "vrf-movement"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "thiserror 2.0.21",
+ "vrf-bitio",
+]
+
+[[package]]
+name = "vrf-net"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "thiserror 2.0.21",
+ "vrf-bitio",
+ "vrf-schema",
+ "vrf-transform",
+]
+
+[[package]]
+name = "vrf-schema"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "thiserror 2.0.21",
+ "vrf-bitio",
+]
+
+[[package]]
+name = "vrf-transform"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "vrf-bitio",
+]
+
+[[package]]
+name = "vrfkit"
+version = "0.8.0"
+source = "git+https://github.com/yakisoba0728/vrfkit?rev=adb7e600316007f72e0c14506eab48ddb4900fcc#adb7e600316007f72e0c14506eab48ddb4900fcc"
+dependencies = [
+ "smallvec",
+ "thiserror 2.0.21",
+ "vrf-bitio",
+ "vrf-container",
+ "vrf-decode",
+ "vrf-export",
+ "vrf-frame",
+ "vrf-movement",
+ "vrf-net",
+ "vrf-schema",
+]
 
 [[package]]
 name = "walkdir"

@@ -56,6 +56,10 @@ egui = "0.31"
 egui_extras = { version = "0.31", features = ["file", "http", "image"] }
 # Decompresses Oodle (Mermaid) blocks in VALORANT's downloaded replay files.
 oozextract = "0.5"
+# Decodes player movement in VALORANT's replay files (Apache-2.0,
+# github.com/yakisoba0728/vrfkit). Not on crates.io, so pinned to a revision;
+# default features off keeps its Parquet export out of the build.
+vrfkit = { git = "https://github.com/yakisoba0728/vrfkit", rev = "adb7e600316007f72e0c14506eab48ddb4900fcc", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "net"] }
 anyhow = "1"

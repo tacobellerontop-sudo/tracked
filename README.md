@@ -33,7 +33,8 @@ A lightweight, native desktop companion for VALORANT, written in Rust with
   match history
 - **2D replay:** watch any match top-down on the map's minimap, played like a video: all ten
   players move, kills flash in, the spike goes down and gets defused, with a scrubbable timeline,
-  0.5×–4× speed, round chips and a live kill feed. Open it from the **Replays** tab, the
+  0.5×–4× speed, round chips and a live kill feed. With the match's downloaded replay file on
+  your PC, players move exactly as they did in the game. Open it from the **Replays** tab, the
   **Replay** button on any match row, or the match screen
 - **Store:** your daily offers with a reset countdown, the Night Market (discounts, and which
   cards you haven't flipped in the game yet), featured bundles with per-item prices and what you
@@ -150,7 +151,7 @@ environment only and never stored.
 | Settings (theme, polling, crosshair presets…) | `%APPDATA%\tracked\tracked\config\settings.json` |
 | Icon & match cache, logs | `%LOCALAPPDATA%\tracked\tracked\cache\` |
 
-Settings never contain credentials. Override with `TRACKED_CONFIG_DIR` / `TRACKED_CACHE_DIR`.
+Settings never contain credentials. Override with `TRACKED_CONFIG_DIR` / `TRACKED_CACHE_DIR` / `TRACKED_DATA_DIR` (saved replays).
 
 ### Environment variables (development)
 
@@ -167,8 +168,8 @@ The replay is rebuilt from the match-details data that every tracker uses
 (`pd.<shard>/match-details/v1/matches/<id>`). Riot only records where players stood **at
 each kill, plant and defuse**. Playback is smooth: between those moments each player glides
 along a curve through their recorded positions. That in-between movement is an estimate
-for viewing, not tracked data; at every kill, plant and defuse the positions are exact. It
-doesn't come from VALORANT's own replay files (their movement data is encrypted).
+for viewing, not tracked data; at every kill, plant and defuse the positions are exact.
+When the match's replay file is on disk (below), its real movement is used instead.
 Map images and calibration come from valorant-api.com; match data is cached on disk after
 the first view. Deathmatch-style modes have no replay. To check it against your own matches:
 
@@ -181,8 +182,19 @@ riot-probe --replay <matchId>  # a specific match
 (`%LOCALAPPDATA%\VALORANT\Saved\Demos`, `.vrf`). When the match you open has one, Tracked
 reads it and adds **every ability object** (smokes, walls, traps, turrets, mollies, …) and
 **every dropped weapon** to the 2D replay, at their exact spot, from the moment they appear
-until they're destroyed or picked up. Player movement in those files is encrypted, so players
-still move the smoothed way. It only reads the files on disk, never the game.
+until they're destroyed or picked up. **Player movement** in those files is obfuscated by
+VALORANT; Tracked decodes it with the open-source [vrfkit](https://github.com/yakisoba0728/vrfkit)
+(Apache-2.0, pinned in `Cargo.toml`), so each player follows their real path, facing where
+they looked, about 20 times a second. Decoded characters are matched to players by where
+Riot's match data says each one stood at every kill. If a file is from a game build that
+vrfkit doesn't support yet, movement falls back to the smoothed estimate. It only reads the
+files on disk, never the game.
+
+**Saved replays.** VALORANT keeps only a few replays and deletes the oldest. When you open a
+match whose replay file is on disk, Tracked keeps a copy in its own data folder (the
+`replays` folder under the app's local data directory, or `TRACKED_DATA_DIR`) so the replay
+keeps working. **Settings → Saved replays** lists them with their size, and each has a
+**Delete** button. Deleting only removes Tracked's copy, never VALORANT's.
 **Settings → Replay files → Check replay files** (or `riot-probe --vrf`) reports how the files
 are laid out.
 

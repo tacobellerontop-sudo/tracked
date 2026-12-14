@@ -629,6 +629,19 @@ pub async fn run(mut intents: IntentRx, ctx: Arc<Ctx>) {
             super::social::sign_in(social_ctx, "you".into()).await;
         }
     });
+    // Three replays "kept" from earlier opens, so Settings has a list.
+    let mut saved: Vec<crate::replay::saved::SavedReplay> = matches
+        .iter()
+        .take(3)
+        .enumerate()
+        .map(|(i, m)| crate::replay::saved::SavedReplay {
+            match_id: m.info.match_id.clone(),
+            map_id: m.info.map_id.clone(),
+            queue_id: m.info.queue_id.clone(),
+            started_at_ms: m.info.started_at_unix * 1000,
+            bytes: [69_700_000, 50_000_000, 55_900_000][i],
+        })
+        .collect();
     while let Some(intent) = intents.recv().await {
         if super::social::handle(&ctx, &intent) {
             continue;
@@ -669,6 +682,11 @@ pub async fn run(mut intents: IntentRx, ctx: Arc<Ctx>) {
             Intent::CheckReplayFiles => ctx
                 .sink
                 .send(Update::ReplayFileReport(crate::replay::vrf::check_all(None))),
+            Intent::ListSavedReplays => ctx.sink.send(Update::SavedReplays(saved.clone())),
+            Intent::DeleteSavedReplay(id) => {
+                saved.retain(|r| r.match_id != id);
+                ctx.sink.send(Update::SavedReplays(saved.clone()));
+            }
             Intent::OpenReplay(id) => {
                 let result = match seed_of(&id) {
                     Some(seed) => Ok(Arc::new(synthetic_replay(seed))),
